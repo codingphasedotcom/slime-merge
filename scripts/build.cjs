@@ -1,7 +1,7 @@
 const fs=require('node:fs'),crypto=require('node:crypto');
 fs.mkdirSync('dist',{recursive:true});
 fs.mkdirSync('dist/slayer-corp',{recursive:true});
-fs.copyFileSync('slayer-corp/index.html','dist/slayer-corp/index.html');
+for(const file of ['index.html','cover.png','thumbnail.png']) fs.copyFileSync('slayer-corp/'+file,'dist/slayer-corp/'+file);
 let html=fs.readFileSync('index.html','utf8');
 for(const name of ['style.css','game.js']){
  const bytes=fs.readFileSync(name),hash=crypto.createHash('sha256').update(bytes).digest('hex').slice(0,12);

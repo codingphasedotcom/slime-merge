@@ -151,7 +151,7 @@ function roster(){
  text(forms[choice][1]+(choice===2?' Art':' Breathing'),400,163,10,forms[choice][3])
  text(forms[choice][2],400,178,8)
  text('ART LV15   /   SHOP LV36',171,203,10,'#ff9986')
- text('TAP OR USE ARROW KEYS',171,220,10)
+ text(padButtons.length?'D-PAD  SELECT    A  START':'TAP OR USE ARROW KEYS',171,220,10)
  box(336,190,132,34,red)
  text('▶  START',402,212,15)
 }
@@ -288,12 +288,13 @@ function drawShop(){
  for(let i=0;i<3;i++){
   const y=52+i*40,rank=p.ranks[i],can=p.coins>=cost(i)
   box(32,y,416,36,can?'#3a4253':'#30283c')
+  if(padButtons.length&&shopRow===i)box(32,y,416,2,cream)
   box(32,y,3,36,can?mint:'#926774')
   text((i+1)+'  '+categories[i]+'  '+rank,43,y+22,12,cream,'left')
   text(values(i,rank)+' → '+values(i,rank+1),244,y+22,11)
   text(cost(i)+' coins',435,y+22,12,can?'#ffdd70':'#be9ba0','right')
  }
- text('DEMON +15   /   BOSS +500   /   TAP A ROW OR PRESS 1–3',240,187,10)
+ text(padButtons.length?'D-PAD  SELECT     A  BUY     B  BACK':'DEMON +15   /   BOSS +500   /   TAP A ROW OR PRESS 1–3',240,187,10)
  box(150,198,180,31,red);text('BACK TO BATTLE  [U]',240,218,12)
 }
 function hurt(z,n,color){
@@ -301,7 +302,7 @@ function hurt(z,n,color){
  z.hp=Math.max(0,z.hp-n);z.hit=.11;burst(z,color,6)
  if(!z.hp){
   if(wave>=coinLevel)p.coins+=z.boss?500:15
-  kills++;burst(z,'#c65456',13)
+  kills++;window.RunXR?.score(kills);burst(z,'#c65456',13)
   if(kills%8===0)meds.push({x:clamp(z.x,40,440),y:z.y})
  }
 }
@@ -433,8 +434,8 @@ function update(dt){
  powersTick(dt)
  if(mode!=='play')return
  p.swing=Math.max(0,p.swing-dt)
- let dx=ax+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
- let dy=ay+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'))
+ let dx=ax+padX+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
+ let dy=ay+padY+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'))
  let len=Math.max(1,Math.hypot(dx,dy))
  p.x=clamp(p.x+dx*(p.slow>0?52:96)*dt/len,40,440);p.y=clamp(p.y+dy*(p.slow>0?52:96)*dt/len,120,216)
  p.walk=!!(dx||dy);if(dx)p.face=Math.sign(dx)
@@ -445,7 +446,7 @@ function update(dt){
  enemies.push({x:rand(2)?29:451,climb:.55,y:121+rand(95),hp,max:hp,kind:fast?1:[0,2,3][(wave+left)%3],boss,index:boss?12+wave/10:null,fast,speed:boss?25+wave*.2:fast?49+wave*.26:22+wave*.2+rand(10),hit:0})
  left--;spawn=1.05-wave*.004
  }
- if((aim||attacking||keys.has(' '))&&p.cd<=0){
+ if((aim||attacking||padSlash||keys.has(' '))&&p.cd<=0){
   if(aim)slash(aim)
   else autoSlash()
  }
@@ -535,9 +536,9 @@ function draw(){
  const style=forms[choice]
  if(wave>=coinLevel){
   box(4,29,88,32,'#211d32ee')
-  text('SHOP [U]',48,42,11,mint);text(p.coins+' coins',48,55,10,'#ffd262')
+  text(padButtons.length?'SHOP [Y]':'SHOP [U]',48,42,11,mint);text(p.coins+' coins',48,55,10,'#ffd262')
  }
- text(wave<techniqueLevel?'ART LV 15':p.cool>0?'E  '+p.cool.toFixed(1)+'s':'E  READY',341,14,10,p.cool>0?cream:style[3])
+ text(wave<techniqueLevel?'ART LV 15':(padButtons.length?'X  ':'E  ')+(p.cool>0?p.cool.toFixed(1)+'s':'READY'),341,14,10,p.cool>0?cream:style[3])
  $('special').textContent=wave<techniqueLevel?'LV15':p.cool>0?Math.ceil(p.cool)+'s':'ART'
  if(danger){
   box(96,28,288,27,ink)
@@ -557,7 +558,7 @@ function draw(){
 window.onkeydown=e=>{
  let k=e.key.toLowerCase()
  if(k.startsWith('arrow')||k===' ')e.preventDefault()
- if(e.repeat)return
+ if(hostPaused||e.repeat)return
  if(mode==='pick'){
   if(k==='arrowright'||k==='d')choice=(choice+1)%playable
   if(k==='arrowleft'||k==='a')choice=(choice+playable-1)%playable
@@ -567,13 +568,13 @@ window.onkeydown=e=>{
   return
  }
  if(mode==='shop'){
-  if(['u','escape','enter'].includes(k))shop()
+  if(['u','enter'].includes(k))shop()
   else if(['1','2','3'].includes(k))purchase(Number(k)-1)
   return
  }
  if(k==='u'){shop();return}
  if(k==='e')special()
- if(k==='p'||k==='escape')pause()
+ if(k==='p')pause()
  else if(k==='enter')begin()
  if(mode==='play'&&k===' ')autoSlash(true)
  keys.add(k)
@@ -614,13 +615,53 @@ function steer(e){
 $('pad').onpointerdown=e=>{$('pad').setPointerCapture(e.pointerId);steer(e)}
 $('pad').onpointermove=e=>{if($('pad').hasPointerCapture(e.pointerId))steer(e)}
 $('pad').onlostpointercapture=()=>{ax=ay=0;$('stick').style.transform=''}
+let padButtons=[],padX=0,padY=0,padSlash=false,shopRow=0,previousDirection='',repeatAt=0
+let hostPaused=false
+function connectRunXR(){
+ const host=window.RunXR
+ if(!host)return
+ host.onPause(()=>{hostPaused=true;clearInput()})
+ host.onResume(()=>{hostPaused=false;last=0})
+ host.ready()
+}
+function pollPad(t){
+ const pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)
+ padX=padY=0;padSlash=false
+ if(!pad){padButtons=[];previousDirection='';return}
+ const b=pad.buttons.map(v=>v.pressed),press=i=>b[i]&&!padButtons[i]
+ if(b[16]||b[8]||hostPaused){padButtons=b;return}
+ const axis=v=>Math.abs(v)>.28?v:0
+ const x=b[14]?-1:b[15]?1:axis(pad.axes[0])
+ const y=b[12]?-1:b[13]?1:axis(pad.axes[1])
+ const dir=Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):y?(y>0?'down':'up'):''
+ const move=dir&&(dir!==previousDirection||t>=repeatAt)
+ if(move)repeatAt=t+(dir===previousDirection?170:340)
+ previousDirection=dir
+ if(mode==='pick'){
+  if(move)window.onkeydown({key:'arrow'+dir,preventDefault(){}})
+  if(press(0))begin()
+ }else if(mode==='shop'){
+  if(move)shopRow=(shopRow+(dir==='up'||dir==='left'?2:1))%3
+  if(press(0))purchase(shopRow)
+  if(press(1)||press(3))shop()
+ }else if(mode==='play'){
+  padX=x;padY=y;padSlash=!!b[0]
+  if(press(2))special()
+  if(press(3))shop()
+  if(press(9))pause()
+ }else if(press(0)||(mode==='paused'&&press(9)))begin()
+ padButtons=b
+}
 let last=0
 function loop(t){
  let dt=Math.min(.05,(t-last)/1000);last=t
+ pollPad(t)
+ if(hostPaused){requestAnimationFrame(loop);return}
  if(mode!=='paused')clock+=dt
  while(mode==='play'&&dt>0){let step=Math.min(dt,1/90);update(step);dt-=step}
  draw();requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
 </script>
+<script defer src="https://runxr.app/sdk/runxr.js" onload="connectRunXR()"></script>
 </html>
