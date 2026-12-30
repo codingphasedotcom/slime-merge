@@ -1,6 +1,7 @@
 {
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/slayer-corp", "destination": "/slayer-corp/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
